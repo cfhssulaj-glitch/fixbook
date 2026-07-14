@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Fix Book" />
+<meta name="theme-color" content="#2c3e28" />
+<link rel="apple-touch-icon" href="icon-180.png" />
+<link rel="manifest" href="manifest.json" />
+<title>The Fix Book</title>
+<style>
+  :root{
+    --paper:#f4ead5;
+    --paper-dark:#e8dcc0;
+    --paper-darker:#dccdac;
+    --ink:#1f2e1e;
+    --ink-soft:#3d4f3a;
+    --accent:#7d3f1c;
+    --accent-soft:#a85a2f;
+    --line:#8a7c5e;
+    --fairway:#4a6741;
+    --fairway-dark:#3a5232;
+    --grain:rgba(139,110,60,0.02);
+  }
+  /* Sunlight mode: crank contrast for direct sun readability */
+  body.sunlight{
+    --paper:#fffef9;
+    --paper-dark:#f4efe0;
+    --paper-darker:#e9e2cd;
+    --ink:#0d1a0c;
+    --ink-soft:#243021;
+    --accent:#7a2f0d;
+    --line:#5f5334;
+    --fairway:#2f4a27;
+    --grain:rgba(0,0,0,0.02);
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:Georgia,"Times New Roman",serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  body.sunlight .cue{ font-weight:800; }
+  #app{
+    max-width:460px; margin:0 auto;
+    padding:calc(24px + env(safe-area-inset-top)) 22px calc(48px + env(safe-area-inset-bottom));
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(139,110,60,0.08) 0%, transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(139,110,60,0.06) 0%, transparent 40%),
+      repeating-linear-gradient(0deg, transparent, transparent 2px, var(--grain) 2px, var(--grain) 4px);
+  }
+  body.sunlight #app{ background-image:none; }
+  button{ font-family:inherit; cursor:pointer; }
+
+  /* Header */
+  .cover{ text-align:center; margin-bottom:20px; border-bottom:2px double var(--line); padding-bottom:18px; position:relative; }
+  .est{ font-size:13px; letter-spacing:0.3em; color:var(--accent); font-weight:700; margin-bottom:8px; }
+  .title{ font-size:40px; font-weight:700; margin:0 0 4px; letter-spacing:0.04em; font-style:italic; line-height:1.1; }
+  .subtitle{ font-size:15px; color:var(--ink-soft); font-style:italic; letter-spacing:0.1em; }
+  .sun-toggle{
+    position:absolute; top:0; right:0; background:transparent;
+    border:1.5px solid var(--line); border-radius:4px; padding:7px 9px;
+    color:var(--ink-soft); display:flex; align-items:center; gap:5px; font-size:11px;
+    letter-spacing:0.08em; font-weight:700;
+  }
+  body.sunlight .sun-toggle{ background:var(--fairway); color:var(--paper); border-color:var(--fairway); }
+
+  /* Search */
+  .search-wrap{ position:relative; margin-bottom:20px; }
+  .search-wrap svg{ position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--ink-soft); }
+  #search{
+    width:100%; padding:12px 12px 12px 38px; background:var(--paper-dark);
+    border:1.5px solid var(--line); border-radius:4px; font-family:inherit;
+    font-size:16px; color:var(--ink); font-style:italic; outline:none;
+  }
+  #search::placeholder{ color:var(--ink-soft); opacity:0.7; }
+
+  /* Section labels */
+  .sec-row{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:16px; }
+  .sec-label{ font-size:13px; letter-spacing:0.25em; color:var(--accent); font-weight:700; }
+  .sec-hint{ font-size:13px; color:var(--ink-soft); font-style:italic; }
+  .divider{ margin:30px 0 18px; display:flex; align-items:center; gap:14px; }
+  .divider .rule{ flex:1; height:1px; background:var(--line); }
+  .divider .sec-label{ white-space:nowrap; }
+
+  /* Tiles grid */
+  .grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .tile{
+    background:var(--paper-dark); border:1.5px solid var(--line); border-radius:4px;
+    padding:18px 14px; text-align:left; color:var(--ink); position:relative;
+    min-height:96px; box-shadow:inset 0 0 20px rgba(139,110,60,0.08);
+  }
+  body.sunlight .tile{ box-shadow:none; }
+  .tile.hidden{ display:none; }
+  .tile .hole{
+    position:absolute; top:10px; right:12px; width:28px; height:28px; border-radius:50%;
+    color:var(--paper); display:flex; align-items:center; justify-content:center;
+    font-size:14px; font-weight:700;
+  }
+  .tile .hole.sym{ background:var(--fairway); }
+  .tile .hole.men{ background:var(--accent); }
+  .tile .t-label{ font-size:20px; font-weight:700; margin-bottom:6px; padding-right:32px; line-height:1.15; }
+  .tile .t-count{ font-size:13px; color:var(--ink-soft); font-style:italic; }
+
+  /* Quick access */
+  .qa-wrap{ margin-bottom:26px; }
+  .qa-card{
+    width:100%; text-align:left; background:var(--fairway); color:var(--paper);
+    border:none; border-radius:4px; padding:14px 16px; margin-bottom:8px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .qa-card .qa-cue{ font-size:15px; font-weight:700; line-height:1.3; }
+  .qa-card .qa-sym{ font-size:11px; letter-spacing:0.12em; opacity:0.85; text-transform:uppercase; margin-top:3px; }
+  .qa-card .qa-arrow{ flex-shrink:0; opacity:0.85; }
+
+  /* Detail */
+  .back{
+    background:transparent; border:none; color:var(--accent); font-size:14px;
+    letter-spacing:0.2em; padding:0 0 18px; display:flex; align-items:center; gap:4px; font-weight:700;
+  }
+  .detail-head{ border-top:2px solid var(--ink); border-bottom:1px solid var(--line); padding:20px 0; margin-bottom:24px; }
+  .detail-head .row{ display:flex; align-items:center; justify-content:space-between; }
+  .detail-head .eyebrow{ font-size:13px; letter-spacing:0.25em; color:var(--accent); font-weight:700; margin-bottom:6px; }
+  .detail-head h2{ font-size:36px; margin:0; font-style:italic; font-weight:700; line-height:1.1; }
+  .detail-head .hole-big{
+    width:58px; height:58px; border-radius:50%; color:var(--paper);
+    display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; flex-shrink:0;
+  }
+
+  /* Fix card */
+  .fix{
+    background:var(--paper-dark); border:1.5px solid var(--line); border-radius:4px;
+    padding:20px 18px; margin-bottom:14px; position:relative;
+  }
+  .fix .rank{
+    position:absolute; top:-12px; left:14px; background:var(--ink); color:var(--paper);
+    width:30px; height:30px; border-radius:50%; display:flex; align-items:center;
+    justify-content:center; font-size:15px; font-weight:700; font-style:italic;
+  }
+  .fix .best{
+    position:absolute; top:-11px; right:14px; background:var(--fairway); color:var(--paper);
+    font-size:10px; letter-spacing:0.12em; font-weight:700; padding:4px 8px; border-radius:10px;
+  }
+  .cue{ font-size:21px; font-weight:700; line-height:1.35; margin-bottom:12px; padding-top:6px; }
+  .source{ font-size:13px; color:var(--ink-soft); font-style:italic; margin-bottom:12px; letter-spacing:0.05em; }
+  .fix-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+  .chip{
+    background:transparent; border:1.5px solid var(--line); color:var(--ink-soft);
+    font-size:13px; letter-spacing:0.15em; padding:7px 13px; border-radius:2px; font-weight:700;
+    display:flex; align-items:center; gap:5px;
+  }
+  .chip.icon{ padding:7px 10px; }
+  .chip.danger{ border-color:var(--accent); color:var(--accent); }
+  .why{
+    font-size:15px; color:var(--ink-soft); line-height:1.55; margin-top:12px; padding-top:12px;
+    border-top:1px dashed var(--line); font-style:italic;
+  }
+  .counter-row{
+    margin-top:16px; padding-top:12px; border-top:1px dashed var(--line);
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  }
+  .counter{ font-size:13px; color:var(--ink-soft); letter-spacing:0.1em; }
+  .counter .n-worked{ color:var(--fairway); font-weight:700; font-size:18px; }
+  .counter .n-tried{ color:var(--ink); font-weight:700; font-size:18px; }
+  .log-btns{ display:flex; gap:8px; }
+  .btn-worked{
+    background:var(--fairway); color:var(--paper); border:none; padding:11px 16px; border-radius:3px;
+    font-size:14px; letter-spacing:0.1em; font-weight:700; display:flex; align-items:center; gap:6px;
+  }
+  .btn-didnt{
+    background:transparent; color:var(--accent); border:1.5px solid var(--accent);
+    padding:11px 16px; border-radius:3px; font-size:14px; letter-spacing:0.1em; font-weight:700;
+  }
+  .undo-row{
+    margin-top:10px; display:flex; align-items:center; justify-content:flex-end; gap:8px;
+    font-size:13px; color:var(--ink-soft); font-style:italic;
+  }
+  .undo-btn{
+    background:var(--ink); color:var(--paper); border:none; padding:7px 13px; border-radius:3px;
+    font-size:12px; letter-spacing:0.12em; font-weight:700; display:flex; align-items:center; gap:5px;
+  }
+  .add-fix{
+    margin-top:10px; width:100%; background:transparent; color:var(--ink); border:1.5px dashed var(--line);
+    padding:18px; border-radius:4px; font-size:15px; font-weight:700; letter-spacing:0.15em;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .empty{
+    padding:32px 16px; text-align:center; color:var(--ink-soft); font-style:italic; font-size:15px;
+    border:1.5px dashed var(--line); border-radius:4px; margin-bottom:14px;
+  }
+  .footer{ margin-top:36px; text-align:center; font-size:12px; color:var(--ink-soft); font-style:italic; letter-spacing:0.15em; }
+
+  /* Modal */
+  .backdrop{
+    position:fixed; inset:0; background:rgba(31,46,30,0.55); display:flex; align-items:center;
+    justify-content:center; padding:20px; z-index:50;
+  }
+  .modal{
+    background:var(--paper-dark); border:1.5px solid var(--line); border-radius:6px; padding:22px;
+    max-width:440px; width:100%; color:var(--ink); max-height:90vh; overflow-y:auto;
+    box-shadow:0 12px 40px rgba(31,46,30,0.4);
+  }
+  .modal .m-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .modal .m-title{ font-size:13px; letter-spacing:0.25em; color:var(--accent); font-weight:700; }
+  .modal .m-close{ background:transparent; border:none; color:var(--ink); padding:4px; }
+  .modal .m-big{ font-size:20px; font-weight:700; font-style:italic; margin-bottom:10px; }
+  .modal .m-msg{ font-size:15px; color:var(--ink-soft); line-height:1.5; margin-bottom:20px; }
+  .label{ font-size:12px; letter-spacing:0.2em; color:var(--accent); font-weight:700; margin:14px 0 6px; }
+  .field{
+    width:100%; padding:10px 12px; background:var(--paper); border:1.5px solid var(--line);
+    border-radius:3px; font-family:inherit; font-size:16px; color:var(--ink); resize:vertical; outline:none;
+  }
+  .m-btns{ display:flex; gap:10px; margin-top:20px; }
+  .btn-primary{
+    flex:1; background:var(--ink); color:var(--paper); border:none; padding:14px; border-radius:3px;
+    font-size:14px; font-weight:700; letter-spacing:0.15em;
+  }
+  .btn-secondary{
+    flex:1; background:transparent; color:var(--ink); border:1.5px solid var(--line); padding:14px;
+    border-radius:3px; font-size:14px; font-weight:700; letter-spacing:0.15em;
+  }
+  .btn-primary[disabled]{ opacity:0.5; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ================= SEED DATA (verbatim from the artifact) ================= */
+const SEED = {
+  version: 3,
+  symptoms: [
+    {
+      id: 'shanks', label: 'Shanks', hole: '1',
+      fixes: [
+        {
+          id: 'shanks-takeaway',
+          cue: 'On takeaway, club head moves straight back or slightly inside — never outside.',
+          why: 'An outside takeaway forces an over-the-top downswing that exposes the hosel and produces shanks. Practice the first 18 inches of the swing in slow motion before each round, then on the course rehearse one or two slow takeaways before any wedge or short iron.',
+          source: 'PGA coach (in-person lesson)',
+          worked: 1, tried: 1,
+        },
+        {
+          id: 'shanks-toe',
+          cue: 'Aim to strike the toe of the club. Overcorrects the heel-strike pattern.',
+          why: 'The Sweet Spot Podcast "do the opposite of your problem" framework: if shanks come from contact toward the hosel, deliberately exaggerating toe contact pulls strike location back toward center.',
+          source: 'Sweet Spot Podcast',
+          worked: 1, tried: 3,
+        },
+        {
+          id: 'shanks-diff',
+          cue: 'Range only — try to hit BIG intentional shanks. Then dial back.',
+          why: 'Adam Young\'s differential practice principle: take the change you want to make, push it to a ridiculous extreme, and the neutral middle becomes easy to find. Hitting deliberate shanks builds awareness of strike location and opens new neural pathways. Off-season / range work, never on-course.',
+          source: 'Adam Young — Differential Practice',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'shanks-legs',
+          cue: 'Let the legs start and drive the swing. Arms are just along for the ride.',
+          why: 'When the arms take over the downswing they throw the club out and over the top, exposing the hosel — the shank move. Letting the lower body initiate the transition keeps the arms passive and the club on plane, so the hosel never gets pushed out toward the ball. Pairs with the takeaway cue above. (Found this on the course — it straightened things out.)',
+          source: 'Your round notes',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'pulls', label: 'Pulls', hole: '2',
+      fixes: [
+        {
+          id: 'pulls-diff',
+          cue: 'Range — try to hit big pushes/blocks to the right. Bracket the miss.',
+          why: 'Pulls usually mean an out-to-in path with a face matching the path. Deliberately producing the opposite ball flight (push/block) recalibrates path and face awareness. Adam Young differential practice — the contrast trains the brain to find the middle.',
+          source: 'Adam Young — Differential Practice',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'pull-hooks', label: 'Pull Hooks', hole: '3',
+      fixes: [
+        {
+          id: 'pullhooks-diff',
+          cue: 'Range — try to hit a big slice. Open face, swing left of target.',
+          why: 'Pull hook = closed face + in-to-out path. Producing the opposite extreme (open face + out-to-in) trains both face control and path awareness. Once you can hit a big slice on demand, neutral is reachable.',
+          source: 'Adam Young — Differential Practice',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'slices', label: 'Slices', hole: '4',
+      fixes: [
+        {
+          id: 'slices-diff',
+          cue: 'Range — try to hit a big snap hook. Closed face, in-to-out path.',
+          why: 'Adam Young specifically lists "intentionally hitting a hook" as a differential drill for slicers. Bracketing the miss with the opposite extreme recenters path and face. Take a normal grip, then close the face at address and swing way to the right.',
+          source: 'Adam Young — Differential Practice',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'fat', label: 'Fat / Chunks', hole: '5',
+      fixes: [
+        {
+          id: 'fat-chip54',
+          cue: 'Tight lie inside 60 yds — chip it with the 54°. Don\'t take a full wedge swing.',
+          why: 'On tight lies a full wedge swing bottoms out behind the ball and chunks it — there\'s no cushion of turf to bail you out. Switching to a chip motion with the 54° shallows the strike for ball-first contact and takes the chunk out of play. A shot-selection rule, not a swing change: when you see the tight lie, the decision is already made.',
+          source: 'Your round notes',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'fat-diff',
+          cue: 'Range — practice topping the ball on purpose. Like Rory in the Adam Young video.',
+          why: 'Fat shots are a low-point problem: bottom of the swing arc is behind the ball. Intentionally topping the ball forces low-point control by demanding the opposite extreme — bottom of arc above the ball. Hard to do well, which is exactly why it works.',
+          source: 'Adam Young — Differential Practice',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'thins', label: 'Thins', hole: '6',
+      fixes: [
+        {
+          id: 'thins-diff',
+          cue: 'Range — practice intentional fat shots. Take divots BEHIND the ball on purpose.',
+          why: 'Same low-point principle, opposite extreme. Thins mean bottom of arc is too far forward / too high. Deliberately bottoming out behind the ball trains the swing to find the correct low-point ahead of the ball.',
+          source: 'Adam Young — Differential Practice',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'topped', label: 'Topped Drives', hole: '7',
+      fixes: [
+        {
+          id: 'topped-diff',
+          cue: 'Range — practice intentional sky-ball pop-ups off the tee. Bracket the miss high.',
+          why: 'Topped drives = bottom of arc too low + ascending blow that catches the equator. Intentional sky balls force the opposite — way too high a strike — which retrains where the club is at impact. Adam Young differential practice.',
+          source: 'Adam Young — Differential Practice',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'three-putts', label: 'Three-Putts', hole: '8',
+      fixes: [
+        {
+          id: 'three-putts-tiger',
+          cue: 'Speed, not line. 50% practice on speed control; 25% on 5–15 ft; 25% simulating a course.',
+          why: 'DECADE Tiger 5 (Stat #3): high three-putt frequency means speed control problems, not aim. The killer is the long second putt from running the first putt 5+ feet past. Drill uphill and downhill at varying distances. Tiger\'s tournament goal: 6 or fewer mistakes total across all 5 stats.',
+          source: 'DECADE Golf — Tiger 5',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'three-putts-diff',
+          cue: 'Practice green — putt 10 ft long on purpose, then 10 ft short. Find pace by bracketing.',
+          why: 'Differential practice for putting: bracket the correct pace with the two extremes. When you can hit the long miss and the short miss on demand, the right pace is the obvious middle.',
+          source: 'Adam Young — Differential Practice',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'tempo', label: 'Tempo Off', hole: '9',
+      fixes: [
+        {
+          id: 'tempo-trainer',
+          cue: 'Run the tempo trainer. Full swing 3:1, short game 2:1. Sync to a song.',
+          why: 'Tour Tempo ratios — backswing : downswing. Most amateurs rush the downswing. The trainer\'s metronome and song-tagged playlist let you internalize the right ratio before tee-off and recalibrate mid-round if tempo drifts.',
+          source: 'Your tempo trainer artifact',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'tempo-diff',
+          cue: 'Range — extreme slow swing, then extreme fast swing, both at 50% intent. Then go normal.',
+          why: 'Bracket your normal tempo with the two extremes. Adam Young differential practice — exaggerating both ends makes the middle unmistakable.',
+          source: 'Adam Young — Differential Practice',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'driver', label: 'Driver (G440 K)', hole: '10',
+      fixes: [
+        {
+          id: 'driver-strike',
+          cue: 'Feel the middle-and-bottom of the face. Sweep the tee out so it flies ~15 ft dead straight.',
+          why: 'Trains center-of-face, sweeping-up contact off the tee. If the tee launches straight and forward about 15 feet, the strike came off the sweet spot with the right ascending angle of attack — exactly what the G440 K wants for high launch / low spin. A tee that squirts left, right, or barely moves is feedback on where the face met it.',
+          source: 'Your driver practice',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'driver-turbulators',
+          cue: 'Use the turbulators to keep path straight. Don\'t let the first/bottom turbulator move toward the ball plane as the backswing starts.',
+          why: 'The raised crown ridges (Ping\'s turbulators) are a visual path reference. If the bottom turbulator drifts toward the ball line early in the takeaway, the club is working outside / over-the-top. Keeping that first turbulator from moving toward the ball plane keeps the takeaway on path.',
+          source: 'Your driver practice',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'driver-topline',
+          cue: 'Read face aim off the TOP LINE in front of the turbulators — not the face or the turbulators themselves.',
+          why: 'The K model sits with a slightly closed face angle at address (it\'s draw-biased), so the face and the turbulators can mislead you on where it\'s actually pointing. The leading top line in front of the turbulators gives the truest read of face direction. Aim that, not the deceptively closed-looking face.',
+          source: 'Your driver practice',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'driver-draw',
+          cue: 'For a slight draw: drop the right foot slightly back at setup, then swing for a toe-side strike.',
+          why: 'Pulling the right foot back slightly closes the stance and pre-sets an in-to-out path. Feeling a toe-side strike helps start the ball right of target and curve it back. Works with the K\'s built-in draw bias rather than against it — a reliable way to dial in the slight draw on demand.',
+          source: 'Your round notes',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+  ],
+  mental: [
+    {
+      id: 'first-tee', label: 'First-Tee Nerves', hole: '11',
+      fixes: [
+        {
+          id: 'first-tee-routine',
+          cue: 'Lean on the pre-shot routine. Familiar process under pressure relaxes the body.',
+          why: 'Sherman: a repeatable routine works as an anchor when nerves are high. Don\'t waggle endlessly — every extra second over the ball invites negative thoughts. Pick the target, one practice swing, step in, hit it.',
+          source: 'Jon Sherman — practical-golf.com',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'first-tee-target',
+          cue: 'Pick the conservative target, not the heroic one. Fairway anywhere is a win on #1.',
+          why: 'Strokes gained: hitting the fairway 240 yards out beats a 290-yard tee shot in deep rough or OB. Combine with Tiger 5 mindset — the goal early in the round is to avoid the round-ruining mistake, not to make birdie on the first hole.',
+          source: 'Jon Sherman + DECADE',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'reset', label: 'Post-Bad-Shot Reset', hole: '12',
+      fixes: [
+        {
+          id: 'reset-routine',
+          cue: 'Post-shot routine: review outcome → process what happened → move on. QB short-term memory.',
+          why: 'Sherman (in his 9 mental tips): give yourself a brief moment to process — good or bad — then close the file. Carrying a bad shot to the next one compounds the damage. Your next shot is a fresh shot, no memory of the last.',
+          source: 'Jon Sherman — golf.com',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'reset-walk',
+          cue: 'Use the walk to the ball. By the time you arrive, the last shot is history.',
+          why: 'A physical anchor: the walk between shots IS the reset. Take a breath, look around, then re-engage with the next shot when you arrive at the ball. Avoid replaying the swing in your head.',
+          source: 'Jon Sherman — Four Foundations',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'pre-shot', label: 'Pre-Shot Routine', hole: '13',
+      fixes: [
+        {
+          id: 'pre-shot-base',
+          cue: 'Same routine every shot. Limit waggles, fidgeting, pacing. Just hit it.',
+          why: 'Sherman (practical-golf.com): the more time you spend with awkward energy over the ball, the more time for negative thoughts. A repeatable routine — same number of looks, same number of practice swings — clears the mind and produces consistent commitment.',
+          source: 'Jon Sherman — practical-golf.com',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'pre-shot-toolkit',
+          cue: 'One breath, one swing thought, one target. That\'s the toolkit.',
+          why: 'Sherman\'s mental toolkit from Four Foundations: simple, repeatable, pressure-proof. Multiple swing thoughts under pressure = paralysis. Pick the one cue that has worked for you this round and commit.',
+          source: 'Jon Sherman — Four Foundations',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'pressure-putts', label: 'Pressure Putts', hole: '14',
+      fixes: [
+        {
+          id: 'pressure-routine',
+          cue: 'Read once. Commit to line and pace. Step in. Pull the trigger. Fewer practice strokes.',
+          why: 'Pressure amplifies every extra second of indecision. Sherman\'s routine principle applies hardest to short-to-mid pressure putts: read it, decide, execute. Avoid the third look or fourth practice stroke — those are doubt looking for an excuse.',
+          source: 'Jon Sherman — practical-golf.com',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'pressure-pace',
+          cue: 'On pressure lag putts: never run it 5 ft past. Speed first.',
+          why: 'Tiger 5 logic: a three-putt under pressure is a round-killer. The killer isn\'t the missed first putt — it\'s the 5 ft comebacker. Aim to leave any miss 1–2 ft past, never 5+. Pace beats line on pressure lags.',
+          source: 'DECADE Tiger 5',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+    {
+      id: 'tiger-5', label: 'The Tiger 5', hole: '15',
+      fixes: [
+        {
+          id: 'tiger-doubles',
+          cue: '#1: Avoid doubles. Doubles cost 6× what bogeys cost in strokes gained.',
+          why: 'Doubles come from playing for birdies in spots you should play for par or bogey. The DECADE strokes-gained math: making double is 6× worse than making bogey. Manage expectations, avoid undue risk, take the bogey when the situation calls for it.',
+          source: 'DECADE — Tiger 5 Stat #1',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'tiger-par5',
+          cue: '#2: No bogeys on par 5s. Don\'t force recovery after a bad tee shot.',
+          why: 'Par 5s are perceived as "birdie holes," which leads to overly aggressive recovery shots after a bad tee ball or layup. Get as close to the green as you safely can, but don\'t take on hazards or bring penalty shots into play.',
+          source: 'DECADE — Tiger 5 Stat #2',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'tiger-3putt',
+          cue: '#3: No three-putts. Speed control is 50% of putting practice.',
+          why: 'Three-putts are speed problems, not line problems. Drill uphill, downhill, varying distances. The killer is the second putt that\'s 5 ft past — work on never running the first putt that far.',
+          source: 'DECADE — Tiger 5 Stat #3',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'tiger-saves',
+          cue: '#4: No blown easy saves (two chips per hole). 1:1 ratio rule.',
+          why: 'If you\'re farther from the green than the pin is from the green\'s edge, just get the ball on the green safely. Don\'t flop it close — take the safe play and make the putt for bogey.',
+          source: 'DECADE — Tiger 5 Stat #4',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'tiger-9iron',
+          cue: '#5: No bogeys with 9-iron or less (men: inside 150 yds).',
+          why: 'These bogeys come from aiming at flags instead of fat-side targets. Going from 79 → 76, 82% of improvement comes from avoiding bogeys, not making more birdies. Aim at the safe center of green, not the sucker pin.',
+          source: 'DECADE — Tiger 5 Stat #5',
+          worked: 0, tried: 0,
+        },
+        {
+          id: 'tiger-goal',
+          cue: 'Tournament goal: 6 or fewer mistakes total across all 5 stats.',
+          why: 'This was Tiger\'s actual benchmark. Track all five categories per round; the score follows. The Tiger 5 is a course management framework, not a swing fix — it tells you where the strokes are leaking, which fixes the things technique alone can\'t.',
+          source: 'DECADE Golf',
+          worked: 0, tried: 0,
+        },
+      ],
+    },
+  ],
+};
+const SCHEMA_VERSION = SEED.version;
+const STORE_KEY = 'fixbook';
+const MODE_KEY = 'fixbook-sunlight';
+
+/* ================= ICONS (inline SVG) ================= */
+const I = {
+  search:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>',
+  back:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+  plus:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+  check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  edit:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  reset:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>',
+  trash:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+  x:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+  sun:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+  arrow:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
+  undo:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>',
+};
+
+/* ================= STATE ================= */
+let data = null;
+let state = {
+  view:'home', selectedId:null, category:null,
+  expandedFixId:null, search:'', modal:null, undo:null,
+};
+
+/* ================= STORAGE ================= */
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){
+      const stored = JSON.parse(raw);
+      if(!stored.version || stored.version < SCHEMA_VERSION){
+        data = mergeSeed(stored, SEED);
+      } else {
+        data = stored;
+      }
+    } else {
+      data = clone(SEED);
+    }
+  } catch(e){
+    data = clone(SEED);
+  }
+  ensureFields();
+  save();
+}
+function save(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(data)); }catch(e){}
+}
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+// give every fix the runtime fields it needs
+function ensureFields(){
+  ['symptoms','mental'].forEach(cat=>{
+    (data[cat]||[]).forEach(tile=>{
+      tile.fixes.forEach(f=>{
+        if(typeof f.worked!=='number') f.worked=0;
+        if(typeof f.tried!=='number') f.tried=0;
+        if(typeof f.lastUsed!=='number') f.lastUsed=0;
+      });
+    });
+  });
+}
+
+function mergeSeed(stored, seed){
+  const mergeCat=(sTiles=[], seedTiles=[])=>{
+    const result = sTiles.map(t=>({...t, fixes:[...t.fixes]}));
+    const byId = Object.fromEntries(result.map(t=>[t.id,t]));
+    seedTiles.forEach(seedTile=>{
+      if(byId[seedTile.id]){
+        const ex = byId[seedTile.id];
+        const have = new Set(ex.fixes.map(f=>f.id));
+        seedTile.fixes.forEach(sf=>{ if(!have.has(sf.id)) ex.fixes.push({...sf}); });
+        ex.label = seedTile.label; ex.hole = seedTile.hole;
+      } else {
+        result.push({...seedTile, fixes:seedTile.fixes.map(f=>({...f}))});
+      }
+    });
+    result.sort((a,b)=>parseInt(a.hole,10)-parseInt(b.hole,10));
+    return result;
+  };
+  return { version:seed.version, symptoms:mergeCat(stored.symptoms,seed.symptoms), mental:mergeCat(stored.mental,seed.mental) };
+}
+
+/* ================= RANKING =================
+   Laplace-smoothed success rate: (worked+1)/(tried+2).
+   Unlogged fixes sit at 0.5 and keep their authored order (stable sort by index).
+   Proven fixes rise, poor ones fall. */
+function rankedFixes(tile){
+  const withIdx = tile.fixes.map((f,i)=>({f,i,score:(f.worked+1)/(f.tried+2), logged:f.tried>0}));
+  const anyLogged = withIdx.some(x=>x.logged);
+  if(!anyLogged) return tile.fixes.slice(); // untouched authored order
+  withIdx.sort((a,b)=> b.score-a.score || a.i-b.i );
+  return withIdx.map(x=>x.f);
+}
+
+/* ================= HELPERS ================= */
+function findTile(cat,id){ return (data[cat]||[]).find(t=>t.id===id); }
+function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// most-recently-used fixes across all tiles for the quick-access strip
+function recentFixes(limit){
+  const all=[];
+  ['symptoms','mental'].forEach(cat=>{
+    (data[cat]||[]).forEach(tile=>{
+      tile.fixes.forEach(f=>{ if(f.lastUsed>0) all.push({cat, tile, f}); });
+    });
+  });
+  all.sort((a,b)=> b.f.lastUsed - a.f.lastUsed);
+  return all.slice(0,limit);
+}
+
+/* ================= MUTATIONS ================= */
+function tapLog(cat,tileId,fixId,didWork){
+  const tile=findTile(cat,tileId); if(!tile) return;
+  const f=tile.fixes.find(x=>x.id===fixId); if(!f) return;
+  f.tried+=1; if(didWork) f.worked+=1; f.lastUsed=Date.now();
+  state.undo={cat,tileId,fixId,didWork};
+  save(); render();
+}
+function undoLog(){
+  const u=state.undo; if(!u) return;
+  const tile=findTile(u.cat,u.tileId); if(tile){
+    const f=tile.fixes.find(x=>x.id===u.fixId);
+    if(f){ f.tried=Math.max(0,f.tried-1); if(u.didWork) f.worked=Math.max(0,f.worked-1); }
+  }
+  state.undo=null; save(); render();
+}
+function addFix(cat,tileId,fix){
+  const tile=findTile(cat,tileId); if(!tile) return;
+  tile.fixes.push({ id:tileId+'-'+Date.now(), cue:fix.cue, why:fix.why, source:fix.source, worked:0, tried:0, lastUsed:0 });
+  save(); render();
+}
+function editFix(cat,tileId,fixId,upd){
+  const tile=findTile(cat,tileId); if(!tile) return;
+  const f=tile.fixes.find(x=>x.id===fixId); if(!f) return;
+  f.cue=upd.cue; f.why=upd.why; f.source=upd.source;
+  save(); render();
+}
+function deleteFix(cat,tileId,fixId){
+  const tile=findTile(cat,tileId); if(!tile) return;
+  tile.fixes=tile.fixes.filter(x=>x.id!==fixId);
+  save(); render();
+}
+function resetFix(cat,tileId,fixId){
+  const tile=findTile(cat,tileId); if(!tile) return;
+  const f=tile.fixes.find(x=>x.id===fixId); if(!f) return;
+  f.worked=0; f.tried=0;
+  save(); render();
+}
+function toggleSunlight(){
+  document.body.classList.toggle('sunlight');
+  try{ localStorage.setItem(MODE_KEY, document.body.classList.contains('sunlight')?'1':'0'); }catch(e){}
+}
+
+/* ================= RENDER ================= */
+const app = document.getElementById('app');
+
+function render(){
+  if(state.view==='home') renderHome();
+  else renderDetail();
+  renderModal();
+}
+
+function matchesSearch(tile,q){
+  if(!q) return true;
+  q=q.toLowerCase();
+  if(tile.label.toLowerCase().includes(q)) return true;
+  return tile.fixes.some(f=>
+    (f.cue||'').toLowerCase().includes(q) ||
+    (f.source||'').toLowerCase().includes(q) ||
+    (f.why||'').toLowerCase().includes(q));
+}
+
+function tileHTML(item, kind){
+  const n = item.fixes.length;
+  const cls = kind==='symptoms' ? 'sym' : 'men';
+  return `<button class="tile" data-tile="${item.id}" data-cat="${kind}">
+    <div class="hole ${cls}">${esc(item.hole)}</div>
+    <div class="t-label">${esc(item.label)}</div>
+    <div class="t-count">${n===0?'no entries yet':n+' '+(n===1?'fix':'fixes')}</div>
+  </button>`;
+}
+
+function renderHome(){
+  const q=state.search;
+  const recents = recentFixes(3);
+  const symTiles = data.symptoms.filter(t=>matchesSearch(t,q));
+  const menTiles = data.mental.filter(t=>matchesSearch(t,q));
+
+  let qaHTML='';
+  if(!q && recents.length){
+    qaHTML = `<div class="qa-wrap">
+      <div class="sec-row"><div class="sec-label">QUICK ACCESS &bull; RECENT</div></div>
+      ${recents.map(r=>`<button class="qa-card" data-tile="${r.tile.id}" data-cat="${r.cat}">
+        <div><div class="qa-cue">${esc(r.f.cue)}</div><div class="qa-sym">${esc(r.tile.label)}</div></div>
+        <span class="qa-arrow">${I.arrow}</span>
+      </button>`).join('')}
+    </div>`;
+  }
+
+  let html = `
+    <div class="cover">
+      <button class="sun-toggle" id="sunBtn">${I.sun}${document.body.classList.contains('sunlight')?'SUN ON':'SUN'}</button>
+      <div class="est">&mdash;&mdash;&nbsp;&nbsp;EST. 2026&nbsp;&nbsp;&mdash;&mdash;</div>
+      <h1 class="title">The Fix Book</h1>
+      <div class="subtitle">a personal yardage guide</div>
+    </div>
+
+    <div class="search-wrap">${I.search}
+      <input id="search" type="text" placeholder="search shanks, putts, nerves..." value="${esc(q)}" />
+    </div>
+
+    ${qaHTML}
+  `;
+
+  if(symTiles.length){
+    html += `<div class="sec-row"><div class="sec-label">FRONT NINE &bull; SYMPTOMS</div><div class="sec-hint">tap to open</div></div>
+      <div class="grid">${symTiles.map(t=>tileHTML(t,'symptoms')).join('')}</div>`;
+  }
+  if(menTiles.length){
+    html += `<div class="divider"><div class="rule"></div><div class="sec-label">MENTAL GAME</div><div class="rule"></div></div>
+      <div class="grid">${menTiles.map(t=>tileHTML(t,'mental')).join('')}</div>`;
+  }
+  if(!symTiles.length && !menTiles.length){
+    html += `<div class="empty">no matches for &ldquo;${esc(q)}&rdquo;</div>`;
+  }
+  html += `<div class="footer">&mdash;&mdash; KEEP IT IN PLAY &mdash;&mdash;</div>`;
+
+  app.innerHTML = html;
+
+  // wire up
+  document.getElementById('sunBtn').onclick=()=>{ toggleSunlight(); render(); };
+  const searchEl=document.getElementById('search');
+  searchEl.oninput=(e)=>{
+    state.search=e.target.value;
+    // filter in place to preserve focus/caret
+    filterHome();
+  };
+  app.querySelectorAll('[data-tile]').forEach(el=>{
+    el.onclick=()=>{ openTile(el.dataset.cat, el.dataset.tile); };
+  });
+}
+
+// in-place filter without re-render, so the keyboard/caret stay put
+function filterHome(){
+  const q=state.search.toLowerCase();
+  let anySym=false, anyMen=false;
+  data.symptoms.forEach(t=>{
+    const el=app.querySelector(`.tile[data-tile="${t.id}"][data-cat="symptoms"]`);
+    if(el){ const m=matchesSearch(t,q); el.classList.toggle('hidden',!m); if(m)anySym=true; }
+  });
+  data.mental.forEach(t=>{
+    const el=app.querySelector(`.tile[data-tile="${t.id}"][data-cat="mental"]`);
+    if(el){ const m=matchesSearch(t,q); el.classList.toggle('hidden',!m); if(m)anyMen=true; }
+  });
+  // quick-access hides while searching
+  const qa=app.querySelector('.qa-wrap'); if(qa) qa.style.display = q ? 'none':'';
+}
+
+function openTile(cat,id){
+  state.view='detail'; state.category=cat; state.selectedId=id;
+  state.expandedFixId=null; state.undo=null;
+  window.scrollTo(0,0);
+  render();
+}
+
+function renderDetail(){
+  const tile=findTile(state.category,state.selectedId);
+  if(!tile){ state.view='home'; return renderHome(); }
+  const cls = state.category==='symptoms' ? 'sym':'men';
+  const eyebrow = state.category==='symptoms' ? 'SYMPTOM':'MENTAL GAME';
+  const ranked = rankedFixes(tile);
+  const anyLogged = tile.fixes.some(f=>f.tried>0);
+
+  let html = `
+    <button class="back" id="backBtn">${I.back} BACK TO BOOK</button>
+    <div class="detail-head"><div class="row">
+      <div>
+        <div class="eyebrow">HOLE ${esc(tile.hole)} &bull; ${eyebrow}</div>
+        <h2>${esc(tile.label)}</h2>
+      </div>
+      <div class="hole-big ${cls==='sym'?'':''}" style="background:${cls==='sym'?'var(--fairway)':'var(--accent)'}">${esc(tile.hole)}</div>
+    </div></div>
+    <div class="sec-row"><div class="sec-label">FIXES${anyLogged?' &bull; RANKED BY WHAT WORKS':''}</div></div>
+  `;
+
+  if(!tile.fixes.length){
+    html += `<div class="empty">no fixes yet &mdash; add the first one below</div>`;
+  }
+
+  ranked.forEach((fix,idx)=>{
+    const expanded = state.expandedFixId===fix.id;
+    const isBest = anyLogged && idx===0 && fix.tried>0;
+    const showUndo = state.undo && state.undo.fixId===fix.id;
+    html += `<div class="fix">
+      <div class="rank">${idx+1}</div>
+      ${isBest?'<div class="best">TOP FIX</div>':''}
+      <div class="cue">${esc(fix.cue)}</div>
+      <div class="source">&ndash; ${esc(fix.source||'no source noted')}</div>
+      <div class="fix-actions">
+        <button class="chip" data-act="why" data-id="${fix.id}">${expanded?'&ndash; HIDE WHY':'+ SHOW WHY'}</button>
+        <button class="chip icon" data-act="edit" data-id="${fix.id}" title="Edit">${I.edit}</button>
+        <button class="chip icon" data-act="reset" data-id="${fix.id}" title="Reset counts">${I.reset}</button>
+        <button class="chip icon danger" data-act="delete" data-id="${fix.id}" title="Delete">${I.trash}</button>
+      </div>
+      ${expanded && fix.why ? `<div class="why">${esc(fix.why)}</div>`:''}
+      <div class="counter-row">
+        <div class="counter">WORKED <span class="n-worked">${fix.worked}</span> OF <span class="n-tried">${fix.tried}</span></div>
+        <div class="log-btns">
+          <button class="btn-worked" data-act="worked" data-id="${fix.id}">${I.check} WORKED</button>
+          <button class="btn-didnt" data-act="didnt" data-id="${fix.id}">DIDN'T</button>
+        </div>
+      </div>
+      ${showUndo ? `<div class="undo-row">just logged &mdash; <button class="undo-btn" id="undoBtn">${I.undo} UNDO</button></div>`:''}
+    </div>`;
+  });
+
+  html += `<button class="add-fix" id="addBtn">${I.plus} ADD A FIX</button>`;
+
+  app.innerHTML = html;
+
+  document.getElementById('backBtn').onclick=()=>{ state.view='home'; state.undo=null; window.scrollTo(0,0); render(); };
+  document.getElementById('addBtn').onclick=()=>{ state.modal={type:'add'}; render(); };
+  const undoB=document.getElementById('undoBtn'); if(undoB) undoB.onclick=()=>undoLog();
+
+  app.querySelectorAll('[data-act]').forEach(el=>{
+    const id=el.dataset.id, act=el.dataset.act;
+    el.onclick=()=>{
+      if(act==='why'){ state.expandedFixId = state.expandedFixId===id?null:id; render(); }
+      else if(act==='worked'){ tapLog(state.category,tile.id,id,true); }
+      else if(act==='didnt'){ tapLog(state.category,tile.id,id,false); }
+      else if(act==='edit'){ const f=tile.fixes.find(x=>x.id===id); state.modal={type:'edit',fix:f}; render(); }
+      else if(act==='reset'){ const f=tile.fixes.find(x=>x.id===id); state.modal={type:'reset',fix:f}; render(); }
+      else if(act==='delete'){ const f=tile.fixes.find(x=>x.id===id); state.modal={type:'delete',fix:f}; render(); }
+    };
+  });
+}
+
+/* ================= MODALS ================= */
+function renderModal(){
+  const existing=document.querySelector('.backdrop');
+  if(existing) existing.remove();
+  if(!state.modal) return;
+  const m=state.modal;
+  const tile=findTile(state.category,state.selectedId);
+
+  const wrap=document.createElement('div');
+  wrap.className='backdrop';
+
+  if(m.type==='add' || m.type==='edit'){
+    const init=m.fix||{cue:'',why:'',source:''};
+    wrap.innerHTML=`<div class="modal">
+      <div class="m-head">
+        <div class="m-title">${m.type==='add'?'NEW FIX':'EDIT FIX'}</div>
+        <button class="m-close" id="mClose">${I.x}</button>
+      </div>
+      <div class="label">THE CUE (one sentence to read mid-round)</div>
+      <textarea class="field" id="fCue" rows="2" placeholder="e.g., Club head straight back on takeaway, never outside.">${esc(init.cue)}</textarea>
+      <div class="label">WHY IT WORKS (the longer version)</div>
+      <textarea class="field" id="fWhy" rows="4" placeholder="The fuller explanation, saved for when you have time to read.">${esc(init.why)}</textarea>
+      <div class="label">SOURCE</div>
+      <input class="field" id="fSrc" type="text" placeholder="e.g., PGA coach, Sweet Spot Podcast, Adam Young..." value="${esc(init.source)}" />
+      <div class="m-btns">
+        <button class="btn-secondary" id="mCancel">CANCEL</button>
+        <button class="btn-primary" id="mSave">SAVE</button>
+      </div>
+    </div>`;
+    document.body.appendChild(wrap);
+    const close=()=>{ state.modal=null; render(); };
+    wrap.querySelector('#mClose').onclick=close;
+    wrap.querySelector('#mCancel').onclick=close;
+    wrap.querySelector('#mSave').onclick=()=>{
+      const cue=wrap.querySelector('#fCue').value.trim();
+      if(!cue) return;
+      const payload={ cue, why:wrap.querySelector('#fWhy').value.trim(), source:wrap.querySelector('#fSrc').value.trim() };
+      if(m.type==='add') addFix(state.category, tile.id, payload);
+      else editFix(state.category, tile.id, m.fix.id, payload);
+      state.modal=null; render();
+    };
+    wrap.onclick=(e)=>{ if(e.target===wrap) close(); };
+  }
+  else if(m.type==='delete' || m.type==='reset'){
+    const isDel=m.type==='delete';
+    wrap.innerHTML=`<div class="modal" style="max-width:380px">
+      <div class="m-big">${isDel?'Delete this fix?':'Reset counts?'}</div>
+      <div class="m-msg">${isDel?"This can't be undone.":'Worked and tried go back to zero. Use after a swing change makes old data stale.'}</div>
+      <div class="m-btns">
+        <button class="btn-secondary" id="mCancel">CANCEL</button>
+        <button class="btn-primary" id="mConfirm" style="background:${isDel?'var(--accent)':'var(--fairway)'}">${isDel?'DELETE':'RESET'}</button>
+      </div>
+    </div>`;
+    document.body.appendChild(wrap);
+    const close=()=>{ state.modal=null; render(); };
+    wrap.querySelector('#mCancel').onclick=close;
+    wrap.querySelector('#mConfirm').onclick=()=>{
+      if(isDel) deleteFix(state.category, tile.id, m.fix.id);
+      else resetFix(state.category, tile.id, m.fix.id);
+      state.modal=null; render();
+    };
+    wrap.onclick=(e)=>{ if(e.target===wrap) close(); };
+  }
+}
+
+/* ================= BOOT ================= */
+(function boot(){
+  try{ if(localStorage.getItem(MODE_KEY)==='1') document.body.classList.add('sunlight'); }catch(e){}
+  load();
+  render();
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+  }
+})();
+</script>
+</body>
+</html>

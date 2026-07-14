@@ -1,0 +1,15 @@
+{
+  "name": "The Fix Book",
+  "short_name": "Fix Book",
+  "description": "A personal golf yardage guide for on-course fixes, drills, and mental game.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4ead5",
+  "theme_color": "#2c3e28",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
